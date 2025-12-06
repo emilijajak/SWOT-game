@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>SWOT Game – Coca-Cola</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f4f4f4;
+        transition: background 0.5s, color 0.5s;
+        opacity: 0;
+        animation: fadeIn 1s forwards;
+    }
+    @keyframes fadeIn { to { opacity: 1; }}
+
+    .dark-mode {
+        background: #222;
+        color: white;
+    }
+
+    h1 { text-align: center; }
+
+    #buttons {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-bottom: 20px;
+    }
+
+    button {
+        padding: 10px 15px;
+        cursor: pointer;
+        border-radius: 6px;
+        border: 1px solid black;
+        background: white;
+    }
+
+    #timerBox {
+        background: #fff;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 2px solid black;
+        font-weight: bold;
+        display: inline-block;
+        margin-top: 10px;
+    }
+
+    #scoreBox {
+        font-size: 20px;
+        font-weight: bold;
+        text-align: center;
+        margin-top: 10px;
+    }
+
+    #game {
+        display: flex;
+        justify-content: space-around;
+        margin-top: 20px;
+        padding: 10px;
+    }
+
+    .category {
+        width: 23%;
+        min-height: 200px;
+        border: 2px dashed #444;
+        padding: 10px;
+        border-radius: 10px;
+    }
+
+    .card {
+        background: white;
+        padding: 8px;
+        margin: 5px 0;
+        border-radius: 5px;
+        border: 1px solid black;
+        cursor: grab;
+    }
+
+    #confettiCanvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        pointer-events: none;
+    }
+</style>
+</head>
+<body>
+
+<h1 id="title">Coca-Cola SWOT Game</h1>
+
+<div id="buttons">
+    <button id="darkModeBtn">Dark Mode</button>
+    <button id="translateBtn">LV / EN</button>
+    <button id="timerToggle">Timer: ON/OFF</button>
+    <button id="restartBtn">Restart</button>
+</div>
+
+<div style="text-align:center;">
+    <div id="timerBox">Time: <span id="timeValue">60</span>s</div>
+</div>
+
+<div id="scoreBox">Score: <span id="score">0</span> / 19</div>
+
+<div id="game">
+    <div class="category" id="strengths"><h3 id="sTitle">Strengths</h3></div>
+    <div class="category" id="weaknesses"><h3 id="wTitle">Weaknesses</h3></div>
+    <div class="category" id="opportunities"><h3 id="oTitle">Opportunities</h3></div>
+    <div class="category" id="threats"><h3 id="tTitle">Threats</h3></div>
+</div>
+
+<canvas id="confettiCanvas"></canvas>
+
+<!-- SOUND EFFECTS -->
+<audio id="correctSound" src="https://assets.mixkit.co/sfx/preview/mixkit-video-game-win-2016.mp3"></audio>
+<audio id="wrongSound"   src="https://assets.mixkit.co/sfx/preview/mixkit-player-losing-or-failing-2042.mp3"></audio>
+<audio id="winSound"     src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-space-shooter-win-2039.mp3"></audio>
+
+<script>
+// -------------------------------------------------
+// DATA
+// -------------------------------------------------
+const cards = [
+    // Strengths
+    { textEN: "World’s most recognized brand", textLV: "Pasaulē atpazīstamākais zīmols", cat: "strengths" },
+    { textEN: "Strong global distribution", textLV: "Spēcīga globāla piegāde", cat: "strengths" },
+    { textEN: "Huge marketing budget", textLV: "Liels mārketinga budžets", cat: "strengths" },
+    { textEN: "Diversified beverage portfolio", textLV: "Daudzveidīgs dzērienu klāsts", cat: "strengths" },
+    { textEN: "Loyal customer base", textLV: "Lojālu klientu bāze", cat: "strengths" },
+
+    // Weaknesses
+    { textEN: "High sugar content", textLV: "Augsts cukura saturs", cat: "weaknesses" },
+    { textEN: "Negative health image", textLV: "Negatīvs veselības tēls", cat: "weaknesses" },
+    { textEN: "Dependence on soda", textLV: "Atkarība no gāzētiem dzērieniem", cat: "weaknesses" },
+    { textEN: "Plastic pollution criticism", textLV: "Kritika par plastmasas piesārņojumu", cat: "weaknesses" },
+    { textEN: "Limited healthy products", textLV: "Maz veselīgo produktu", cat: "weaknesses" },
+
+    // Opportunities
+    { textEN: "High demand for healthy drinks", textLV: "Liels pieprasījums pēc veselīgiem dzērieniem", cat: "opportunities" },
+    { textEN: "New market expansion", textLV: "Paplašināšanās jaunās valstīs", cat: "opportunities" },
+    { textEN: "Zero-sugar trends", textLV: "Bezcukura dzērienu popularitāte", cat: "opportunities" },
+    { textEN: "Eco-friendly packaging", textLV: "Videi draudzīgs iepakojums", cat: "opportunities" },
+    { textEN: "Sports sponsorships", textLV: "Sporta sponsorēšana", cat: "opportunities" },
+
+    // Threats
+    { textEN: "Sugar taxes", textLV: "Cukura nodokļi", cat: "threats" },
+    { textEN: "Pepsi competition", textLV: "Konkurence ar Pepsi", cat: "threats" },
+    { textEN: "Shift to water consumption", textLV: "Patērētāji izvēlas ūdeni", cat: "threats" },
+    { textEN: "Economic risks", textLV: "Ekonomiskie riski", cat: "threats" },
+];
+
+let score = 0;
+let currentLanguage = "EN";
+let timerActive = true;
+let timeLeft = 60;
+
+
+// -------------------------------------------------
+// CREATE DRAGGABLE CARDS
+// -------------------------------------------------
+cards.forEach(c => {
+    const div = document.createElement("div");
+    div.className = "card";
+    div.draggable = true;
+    div.dataset.cat = c.cat;
+    div.textContent = c.textEN;
+    div.addEventListener("dragstart", e => {
+        e.dataTransfer.setData("text/plain", JSON.stringify(c));
+    });
+    document.body.appendChild(div);
+});
+
+
+// -------------------------------------------------
+// DRAG & DROP LOGIC
+// -------------------------------------------------
+document.querySelectorAll(".category").forEach(cat => {
+    cat.addEventListener("dragover", e => e.preventDefault());
+    cat.addEventListener("drop", e => {
+        e.preventDefault();
+        const data = JSON.parse(e.dataTransfer.getData("text/plain"));
+        
+        if (cat.id === data.cat) {
+            score++;
+            document.getElementById("score").textContent = score;
+
+            cat.appendChild(document.querySelector(`[data-cat="${data.cat}"]`));
+
+            document.getElementById("correctSound").play();
+
+            if (score === cards.length) {
+                triggerWin();
+            }
+        } else {
+            document.getElementById("wrongSound").play();
+        }
+    });
+});
+
+
+// -------------------------------------------------
+// TIMER
+// -------------------------------------------------
+setInterval(() => {
+    if (!timerActive) return;
+    timeLeft--;
+    document.getElementById("timeValue").textContent = timeLeft;
+    if (timeLeft <= 0) {
+        timerActive = false;
+        alert("Time's up!");
+    }
+}, 1000);
+
+document.getElementById("timerToggle").onclick = () => {
+    timerActive = !timerActive;
+};
+
+
+// -------------------------------------------------
+// DARK MODE
+// -------------------------------------------------
+document.getElementById("darkModeBtn").onclick = () => {
+    document.body.classList.toggle("dark-mode");
+};
+
+
+// -------------------------------------------------
+// TRANSLATION
+// -------------------------------------------------
+document.getElementById("translateBtn").onclick = () => {
+    currentLanguage = currentLanguage === "EN" ? "LV" : "EN";
+
+    cards.forEach(c => {
+        const cardDiv = [...document.querySelectorAll(".card")].find(x => x.dataset.cat === c.cat);
+        if (cardDiv) {
+            cardDiv.textContent = currentLanguage === "EN" ? c.textEN : c.textLV;
+        }
+    });
+
+    document.getElementById("sTitle").textContent = currentLanguage === "EN" ? "Strengths" : "Stiprās puses";
+    document.getElementById("wTitle").textContent = currentLanguage === "EN" ? "Weaknesses" : "Vājās puses";
+    document.getElementById("oTitle").textContent = currentLanguage === "EN" ? "Opportunities" : "Iespējas";
+    document.getElementById("tTitle").textContent = currentLanguage === "EN" ? "Threats" : "Draudi";
+};
+
+
+// -------------------------------------------------
+// RESTART BUTTON
+// -------------------------------------------------
+document.getElementById("restartBtn").onclick = () => {
+    location.reload();
+};
+
+
+// -------------------------------------------------
+// CONFETTI WHEN YOU WIN
+// -------------------------------------------------
+function triggerWin() {
+    document.getElementById("winSound").play();
+
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let confetti = [];
+    for (let i = 0; i < 200; i++) {
+        confetti.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 4 + 2,
+            d: Math.random() * 2 + 1
+        });
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        confetti.forEach(c => {
+            ctx.beginPath();
+            ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI);
+            ctx.fill();
+            c.y += c.d;
+            if (c.y > canvas.height) c.y = 0;
+        });
+        requestAnimationFrame(draw);
+    }
+    draw();
+}
+</script>
+</body>
+</html>
